@@ -46,9 +46,9 @@ The animation runs during Android startup, not during the PS4 startup sequence.
 Target CUH-2115A Slim on 13.52. [Hardware notes](HARDWARE.md) report a
 different reference unit. Check HDMI output, animation and sound, DS4 over USB
 and Bluetooth, directional focus, Cross (Android A) to launch, Circle (B) at
-Home to return to the first tile, L1 for theme and R1 for accent. Check
+Home to return to the Início tab, L1 for theme and R1 for accent. Check
 preferences after reboot, return from Settings, and original Home restoration.
-The grid also accepts standard D-pad center. The Android driver determines key mapping.
+The launcher also accepts standard D-pad center. The Android driver determines key mapping.
 
 ## Attribution and distribution
 
@@ -61,3 +61,17 @@ The chime is synthesized locally. The APK bundles no third-party apps.
 There is no blanket redistribution license for the port. Check permissions
 for each external image, app, firmware and binary and meet Linux GPL source
 obligations before distributing a combined system.
+
+## Home 0.2
+
+The top bar links to the featured row, app shelf, local launch history, style
+controls, app search and Android settings. The featured row ranks the last ten
+apps opened here, then TV apps and other installed apps. It displays Android TV
+banners when available. No streaming catalog or Google account is required.
+The launcher reads no global usage history. Clearing its data clears recents
+and preferences. The original port's controller-home.sh maps Cross to D-pad
+center and Circle to Back. Both mappings remain available alongside A/B.
+
+On a phone, test in landscape with the original phone launcher still selected.
+Swipe each shelf independently. Check search, open a result, return and check
+Recentes. Test both style controls and reopen to check persistence.

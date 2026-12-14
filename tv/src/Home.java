@@ -14,73 +14,32 @@ import java.util.*;
 public final class Home extends Activity {
     private final int[] accents = {0xff77f5d1, 0xffc8afff, 0xffffb47d, 0xff8dd5ff};
     private final String[] names = {"Menta", "Íris", "Damasco", "Céu"};
-    private final int[] backgrounds = {0xff143941, 0xff362547, 0xff101316};
     private final String[] themes = {"Oceano", "Ameixa", "Grafite"};
     private SharedPreferences prefs;
-    private LinearLayout page;
-    private GridView grid;
-    private TextView title, hint, logo;
     private final List<ResolveInfo> apps = new ArrayList<>();
-    private int color, theme;
-    private String selected;
-
-    private int dp(int n) { return Math.round(n * getResources().getDisplayMetrics().density); }
-
-    private TextView label(String text, int size) {
-        TextView v = new TextView(this);
-        v.setText(text);
-        v.setTextSize(size);
-        v.setTextColor(Color.WHITE);
-        v.setSingleLine();
-        v.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        return v;
-    }
+    private LinearLayout page;
+    private Aurora sky;
+    private TextView home, caption;
+    private View firstApp, firstCard;
+    private int color, theme, margin;
+    private float unit;
+    private String restore;
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
         prefs = getPreferences(MODE_PRIVATE);
         color = prefs.getInt("accent", 0);
         theme = prefs.getInt("theme", 0);
+        FrameLayout root = new FrameLayout(this);
+        sky = new Aurora(this);
+        root.addView(sky);
         page = new LinearLayout(this);
         page.setOrientation(LinearLayout.VERTICAL);
-        page.setPadding(dp(42), dp(25), dp(42), dp(21));
-        LinearLayout header = new LinearLayout(this);
-        logo = label("◢  StileOS TV     /     PS4 EDITION", 16);
-        logo.setLetterSpacing(.1f);
-        header.addView(logo, new LinearLayout.LayoutParams(0, -2, 1));
-        TextClock clock = new TextClock(this);
-        clock.setTextColor(Color.WHITE);
-        clock.setTextSize(17);
-        header.addView(clock);
-        page.addView(header);
-        title = label("Aplicativos", 34);
-        title.setPadding(0, dp(18), 0, 0);
-        page.addView(title);
-        hint = label("", 14);
-        page.addView(hint);
-        grid = new GridView(this);
-        grid.setNumColumns(5);
-        grid.setHorizontalSpacing(dp(14));
-        grid.setVerticalSpacing(dp(14));
-        grid.setPadding(dp(6), dp(16), dp(6), dp(16));
-        grid.setSelector(android.R.color.transparent);
-        grid.setVerticalScrollBarEnabled(false);
-        grid.setOnItemClickListener((parent, view, pos, id) -> open(pos));
-        grid.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
-            public void onNothingSelected(AdapterView<?> parent) {}
-            public void onItemSelected(AdapterView<?> parent, View v, int pos, long id) {
-                selected = pos < apps.size() ? apps.get(pos).activityInfo.packageName : null;
-                title.setText(name(pos));
-                title.setAlpha(.6f);
-                title.animate().alpha(1).setDuration(160).start();
-            }
+        root.addView(page);
+        setContentView(root);
+        page.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob) -> {
+            if (r-l != or-ol || b-t != ob-ot) page.post(this::render);
         });
-        page.addView(grid, new LinearLayout.LayoutParams(-1, 0, 1));
-        page.addView(label("✕  Abrir      ○  Início      L1  Tema      R1  Cor          @pyetrokkjk", 14));
-        setContentView(page);
-        applyStyle();
-        page.setAlpha(0);
-        page.animate().alpha(1).setDuration(380).start();
     }
 
     @Override protected void onResume() {
@@ -101,119 +60,325 @@ public final class Home extends Activity {
         apps.clear();
         apps.addAll(found.values());
         apps.sort(new ResolveInfo.DisplayNameComparator(getPackageManager()));
-        int position = 0;
-        for (int i = 0; i < apps.size(); i++)
-            if (apps.get(i).activityInfo.packageName.equals(selected)) position = i;
-        grid.setAdapter(new Tiles());
-        grid.requestFocus();
-        grid.setSelection(position);
+        if (page.getHeight() > 0) render();
     }
 
-    private String name(int pos) {
-        if (pos < apps.size()) return apps.get(pos).loadLabel(getPackageManager()).toString();
-        return new String[]{"Tema", "Cor", "Configurações"}[pos - apps.size()];
+    private int px(float size) { return Math.round(unit * size); }
+
+    private TextView text(String label, int size) {
+        TextView v = new TextView(this);
+        v.setText(label);
+        v.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, px(size));
+        v.setGravity(Gravity.CENTER);
+        v.setTextColor(Color.WHITE);
+        v.setSingleLine();
+        v.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        v.setIncludeFontPadding(false);
+        return v;
     }
 
-    private void applyStyle() {
-        page.setBackground(new GradientDrawable(GradientDrawable.Orientation.TR_BL,
-            new int[]{backgrounds[theme], 0xff0b101c, 0xff070a11}));
-        logo.setTextColor(accents[color]);
-        hint.setText("Biblioteca    /    " + themes[theme] + "   ·   " + names[color]);
-        for (int i = 0; i < grid.getChildCount(); i++) grid.getChildAt(i).invalidate();
-        prefs.edit().putInt("theme", theme).putInt("accent", color).apply();
+    private GradientDrawable shape(int fill, float radius) {
+        GradientDrawable d = new GradientDrawable();
+        d.setColor(fill);
+        d.setCornerRadius(px(radius));
+        return d;
     }
 
-    private void open(int pos) {
-        if (pos < 0) return;
-        if (pos == apps.size()) theme = (theme + 1) % themes.length;
-        else if (pos == apps.size() + 1) color = (color + 1) % accents.length;
+    private void focusable(View v, String title, Runnable action) {
+        v.setContentDescription(title);
+        v.setFocusable(true);
+        v.setOnClickListener(view -> action.run());
+        v.setOnFocusChangeListener((view, active) -> {
+            float scale = active ? 1.055f : 1;
+            view.animate().scaleX(scale).scaleY(scale).setDuration(155).start();
+            GradientDrawable ring = shape(Color.TRANSPARENT, view instanceof FrameLayout ? 13 : 80);
+            if (active) ring.setStroke(px(2.4f), accents[color]);
+            view.setForeground(ring);
+            if (active && caption != null) caption.setText(view == home ? "@pyetrokkjk" : title);
+        });
+    }
+
+    private TextView tab(LinearLayout bar, String title, Runnable action) {
+        TextView v = text(title, 16);
+        v.setPadding(px(17),0,px(17),0);
+        focusable(v, title, action);
+        bar.addView(v, -2, px(36));
+        return v;
+    }
+
+    private LinearLayout line() {
+        LinearLayout row = new LinearLayout(this);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setClipChildren(false);
+        return row;
+    }
+
+    private void render() {
+        if (page.getHeight() == 0) return;
+        unit = Math.min(page.getHeight()/540f, page.getWidth()/860f);
+        margin = Math.round(page.getWidth() * .058f);
+        page.removeAllViews();
+        sky.select(theme);
+        LinearLayout bar = line();
+        bar.setPadding(margin,0,margin,0);
+        page.addView(bar,-1,px(78));
+        TextView badge = text("S",18);
+        badge.setTypeface(Typeface.DEFAULT_BOLD);
+        badge.setBackground(shape(accents[color],40));
+        badge.setTextColor(0xff101116);
+        bar.addView(badge,px(32),px(32));
+        bar.addView(new Space(this),px(18),1);
+        home = tab(bar,"Início",() -> jump(firstCard));
+        home.setBackground(shape(0xfff1f5fc,40));
+        home.setTextColor(0xff11141d);
+        tab(bar,"Apps",() -> jump(firstApp));
+        tab(bar,"Recentes",this::recent);
+        tab(bar,"Estilo",this::style);
+        bar.addView(new Space(this),new LinearLayout.LayoutParams(0,1,1));
+        tab(bar,"Buscar",this::search);
+        TextView gear = tab(bar,"⚙",() -> launch(new Intent(Settings.ACTION_SETTINGS),null));
+        gear.setContentDescription("Configurações");
+        gear.setTextSize(0,px(21));
+        TextClock clock = new TextClock(this);
+        clock.setTextColor(Color.WHITE);
+        clock.setTextSize(0,px(16));
+        bar.addView(clock);
+
+        LinearLayout hero = line();
+        hero.setGravity(Gravity.CENTER);
+        hero.addView(new Mark(),px(92),px(72));
+        TextView word = text("StileOS TV",75);
+        word.setLetterSpacing(-.045f);
+        hero.addView(word);
+        page.addView(hero,new LinearLayout.LayoutParams(-1,0,1));
+        hero.setAlpha(0);
+        hero.setTranslationY(px(8));
+        hero.animate().alpha(1).translationY(0).setDuration(380).start();
+
+        caption = text("@pyetrokkjk",13);
+        caption.setTextColor(0xffb1b6c1);
+        List<ResolveInfo> ranked = history();
+        for (ResolveInfo r : apps) if (isTV(r) && !ranked.contains(r)) ranked.add(r);
+        for (ResolveInfo r : apps) if (!ranked.contains(r)) ranked.add(r);
+        firstCard = shelf("Em destaque",ranked,true);
+        firstApp = shelf("Seus apps",apps,false);
+        page.addView(caption,-1,px(33));
+        if (restore == null) home.requestFocus();
         else {
-            Intent intent = new Intent(Settings.ACTION_SETTINGS);
-            if (pos < apps.size()) {
-                ResolveInfo r = apps.get(pos);
-                intent = Intent.makeMainActivity(new ComponentName(r.activityInfo.packageName, r.activityInfo.name));
-                if (r.filter != null && r.filter.hasCategory(Intent.CATEGORY_LEANBACK_LAUNCHER))
-                    {
-                        intent.removeCategory(Intent.CATEGORY_LAUNCHER);
-                        intent.addCategory(Intent.CATEGORY_LEANBACK_LAUNCHER);
-                    }
-            }
-            try { startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); }
-            catch (ActivityNotFoundException | SecurityException e) {
-                Toast.makeText(this, "Não foi possível abrir este aplicativo", Toast.LENGTH_SHORT).show();
-            }
-            return;
+            View target = page.findViewWithTag(restore);
+            (target == null ? home : target).requestFocus();
         }
-        applyStyle();
     }
 
-    @Override public boolean dispatchKeyEvent(KeyEvent event) {
-        int key = event.getKeyCode();
+    private final class Mark extends View {
+        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        Mark() { super(Home.this); }
+        @Override protected void onDraw(Canvas c) {
+            c.scale(unit,unit);
+            c.skew(-.35f,0);
+            for (int i=0; i<3; i++) {
+                paint.setColor(new int[]{accents[color],0xff90caff,0xffc1a4ff}[i]);
+                c.drawRoundRect(23+i*18,9,37+i*18,63,3,3,paint);
+            }
+        }
+    }
+
+    private void jump(View v) {
+        if (v != null) v.requestFocusFromTouch();
+    }
+
+    private View shelf(String heading, List<ResolveInfo> items, boolean wide) {
+        TextView label = text(heading,16);
+        label.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
+        label.setPadding(margin,0,0,0);
+        page.addView(label,-1,px(26));
+        HorizontalScrollView scroll = new HorizontalScrollView(this);
+        scroll.setHorizontalScrollBarEnabled(false);
+        scroll.setFocusable(false);
+        scroll.setClipToPadding(false);
+        LinearLayout row = line();
+        row.setPadding(margin,0,margin,0);
+        scroll.addView(row,-2,-1);
+        page.addView(scroll,-1,px(wide ? 124 : 91));
+        int count = wide ? Math.min(items.size(),10) : items.size();
+        for (int i=0; i<count; i++) {
+            ResolveInfo r = items.get(i);
+            String name = label(r);
+            View tile = wide ? banner(r,name) : icon(r);
+            tile.setTag((wide ? "card" : "icon")+r.activityInfo.packageName);
+            focusable(tile,name,() -> {
+                restore = (String)tile.getTag();
+                open(r);
+            });
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                px(wide ? 178 : 74),px(wide ? 100 : 74));
+            lp.rightMargin = px(wide ? 16 : 22);
+            row.addView(tile,lp);
+        }
+        if (count == 0) tab(row,"Configurações",() -> launch(new Intent(Settings.ACTION_SETTINGS),null));
+        return row.getChildAt(0);
+    }
+
+    private ImageView icon(ResolveInfo r) {
+        ImageView image = new ImageView(this);
+        image.setBackground(shape(0xff222735,80));
+        image.setClipToOutline(true);
+        image.setImageDrawable(r.loadIcon(getPackageManager()));
+        image.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        return image;
+    }
+
+    private FrameLayout banner(ResolveInfo r, String name) {
+        FrameLayout card = new FrameLayout(this);
+        float hue = Math.floorMod(r.activityInfo.packageName.hashCode(),360);
+        GradientDrawable bg = new GradientDrawable(GradientDrawable.Orientation.BL_TR,
+            new int[]{0xff111521, Color.HSVToColor(new float[]{hue,.79f,.64f}),
+                Color.HSVToColor(new float[]{(hue+42)%360,.53f,.96f})});
+        bg.setCornerRadius(px(13));
+        card.setBackground(bg);
+        card.setClipToOutline(true);
+        android.graphics.drawable.Drawable art = r.activityInfo.loadBanner(getPackageManager());
+        if (art != null) {
+            ImageView cover = new ImageView(this);
+            cover.setImageDrawable(art);
+            cover.setScaleType(ImageView.ScaleType.CENTER_CROP);
+            card.addView(cover,-1,-1);
+        } else {
+            LinearLayout center = new LinearLayout(this);
+            center.setOrientation(LinearLayout.VERTICAL);
+            center.setGravity(Gravity.CENTER);
+            center.addView(icon(r),px(42),px(42));
+            TextView title = text(name,16);
+            title.setPadding(px(10),px(6),px(10),0);
+            center.addView(title,-1,-2);
+            card.addView(center);
+        }
+        return card;
+    }
+
+    private boolean isTV(ResolveInfo r) {
+        return r.filter != null && r.filter.hasCategory(Intent.CATEGORY_LEANBACK_LAUNCHER);
+    }
+
+    private String label(ResolveInfo r) {
+        return r.loadLabel(getPackageManager()).toString();
+    }
+
+    private List<ResolveInfo> history() {
+        List<ResolveInfo> recent = new ArrayList<>();
+        for (String pkg : prefs.getString("history","").split(","))
+            for (ResolveInfo r : apps)
+                if (r.activityInfo.packageName.equals(pkg)) recent.add(r);
+        return recent;
+    }
+
+    private void open(ResolveInfo r) {
+        Intent intent = new Intent(Intent.ACTION_MAIN)
+            .addCategory(isTV(r) ? Intent.CATEGORY_LEANBACK_LAUNCHER : Intent.CATEGORY_LAUNCHER)
+            .setClassName(r.activityInfo.packageName,r.activityInfo.name);
+        launch(intent,r);
+    }
+
+    private void launch(Intent intent, ResolveInfo r) {
+        try {
+            startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED));
+            if (r == null) return;
+            List<ResolveInfo> last = history();
+            last.remove(r);
+            last.add(0,r);
+            StringJoiner packages = new StringJoiner(",");
+            for (int i=0; i<Math.min(10,last.size()); i++)
+                packages.add(last.get(i).activityInfo.packageName);
+            prefs.edit().putString("history",packages.toString()).apply();
+        } catch (ActivityNotFoundException | SecurityException e) {
+            Toast.makeText(this,"Não foi possível abrir o aplicativo",Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    private void recent() {
+        List<ResolveInfo> recent = history();
+        android.app.AlertDialog.Builder dialog = new android.app.AlertDialog.Builder(this)
+            .setTitle("Abertos no StileOS");
+        if (recent.isEmpty()) dialog.setMessage("Abra um aplicativo para vê-lo aqui.");
+        else {
+            String[] labels = new String[recent.size()];
+            for (int i=0; i<labels.length; i++) labels[i] = label(recent.get(i));
+            dialog.setItems(labels,(d,i) -> open(recent.get(i)));
+        }
+        dialog.setNegativeButton("Fechar",null).show();
+    }
+
+    private void search() {
+        EditText input = new EditText(this);
+        input.setHint("Nome do aplicativo");
+        input.setSingleLine();
+        List<ResolveInfo> results = new ArrayList<>();
+        android.app.AlertDialog dialog = new android.app.AlertDialog.Builder(this)
+            .setCustomTitle(input).setNegativeButton("Cancelar",null)
+            .setItems(new String[0],null).create();
+        dialog.show();
+        ListView list = dialog.getListView();
+        ArrayAdapter<String> labels = new ArrayAdapter<>(this,android.R.layout.simple_list_item_1);
+        list.setAdapter(labels);
+        list.setOnItemClickListener((p,v,i,id) -> {
+            ResolveInfo chosen = results.get(i);
+            dialog.dismiss();
+            open(chosen);
+        });
+        input.addTextChangedListener(new android.text.TextWatcher() {
+            public void beforeTextChanged(CharSequence s,int start,int n,int after) {}
+            public void afterTextChanged(android.text.Editable s) {}
+            public void onTextChanged(CharSequence s,int start,int before,int count) {
+                results.clear();
+                labels.clear();
+                for (ResolveInfo r : apps) {
+                    String name = label(r);
+                    if (name.toLowerCase(Locale.ROOT).contains(s.toString().trim().toLowerCase(Locale.ROOT))) {
+                        results.add(r);
+                        labels.add(name);
+                    }
+                }
+            }
+        });
+        input.setText("");
+        input.requestFocus();
+        dialog.getWindow().clearFlags(WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM);
+    }
+
+    private void style() {
+        new android.app.AlertDialog.Builder(this).setTitle("Estilo")
+            .setItems(new String[]{"L1   Tema · "+themes[theme],"R1   Cor · "+names[color]},
+                (d,i) -> cycle(i == 0)).show();
+    }
+
+    private void cycle(boolean background) {
+        if (background) theme = (theme+1)%themes.length;
+        else color = (color+1)%accents.length;
+        prefs.edit().putInt("theme",theme).putInt("accent",color).apply();
+        View current = getCurrentFocus();
+        restore = current == null ? null : (String)current.getTag();
+        render();
+        caption.setText(themes[theme]+"   ·   "+names[color]);
+    }
+
+    @Override public boolean dispatchKeyEvent(KeyEvent e) {
+        int key = e.getKeyCode();
         switch (key) {
             case KeyEvent.KEYCODE_BUTTON_A:
             case KeyEvent.KEYCODE_BUTTON_B:
             case KeyEvent.KEYCODE_BUTTON_L1:
             case KeyEvent.KEYCODE_BUTTON_R1:
             case KeyEvent.KEYCODE_BACK:
-                if (event.getAction() == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0) {
-                    if (key == KeyEvent.KEYCODE_BUTTON_A) open(grid.getSelectedItemPosition());
-                    else if (key == KeyEvent.KEYCODE_BUTTON_L1) open(apps.size());
-                    else if (key == KeyEvent.KEYCODE_BUTTON_R1) open(apps.size() + 1);
-                    else grid.setSelection(0);
+                if (e.getAction() == KeyEvent.ACTION_DOWN && e.getRepeatCount() == 0) {
+                    if (key == KeyEvent.KEYCODE_BUTTON_A) {
+                        View current = getCurrentFocus();
+                        if (current != null) current.performClick();
+                    } else if (key == KeyEvent.KEYCODE_BUTTON_L1 || key == KeyEvent.KEYCODE_BUTTON_R1)
+                        cycle(key == KeyEvent.KEYCODE_BUTTON_L1);
+                    else jump(home);
                 }
                 return true;
-            default: return super.dispatchKeyEvent(event);
-        }
-    }
-
-    private final class Tile extends TextView {
-        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        Tile() {
-            super(Home.this);
-            setGravity(Gravity.CENTER);
-            setTextSize(14);
-            setTextColor(Color.WHITE);
-            setSingleLine();
-            setEllipsize(android.text.TextUtils.TruncateAt.END);
-            setPadding(dp(8), dp(14), dp(8), dp(12));
-            setCompoundDrawablePadding(dp(8));
-            setLayoutParams(new AbsListView.LayoutParams(-1, dp(108)));
-        }
-        @Override public void setSelected(boolean value) {
-            if (value != isSelected()) {
-                float scale = value ? 1.045f : 1;
-                animate().scaleX(scale).scaleY(scale).setDuration(145).start();
-            }
-            super.setSelected(value);
-        }
-        @Override protected void onDraw(Canvas c) {
-            paint.setStyle(Paint.Style.FILL);
-            paint.setColor(isSelected() ? 0xff303d50 : 0xff192231);
-            c.drawRoundRect(2, 2, getWidth()-2, getHeight()-2, dp(15), dp(15), paint);
-            if (isSelected()) {
-                paint.setStyle(Paint.Style.STROKE);
-                paint.setStrokeWidth(dp(2));
-                paint.setColor(accents[color]);
-                c.drawRoundRect(2, 2, getWidth()-2, getHeight()-2, dp(15), dp(15), paint);
-            }
-            super.onDraw(c);
-        }
-    }
-
-    private final class Tiles extends BaseAdapter {
-        public int getCount() { return apps.size() + 3; }
-        public Object getItem(int pos) { return name(pos); }
-        public long getItemId(int pos) { return pos; }
-        public View getView(int pos, View old, ViewGroup parent) {
-            Tile tile = old == null ? new Tile() : (Tile) old;
-            tile.setText(name(pos));
-            android.graphics.drawable.Drawable icon = pos < apps.size()
-                ? apps.get(pos).loadIcon(getPackageManager())
-                : getDrawable(new int[]{android.R.drawable.ic_menu_gallery,
-                    android.R.drawable.ic_menu_edit, android.R.drawable.ic_menu_preferences}[pos-apps.size()]);
-            icon.setBounds(0, 0, dp(47), dp(47));
-            tile.setCompoundDrawables(null, icon, null, null);
-            return tile;
+            default: return super.dispatchKeyEvent(e);
         }
     }
 }
