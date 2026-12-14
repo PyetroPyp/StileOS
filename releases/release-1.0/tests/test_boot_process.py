@@ -13,7 +13,7 @@ with tempfile.TemporaryDirectory() as tmp:
     (d/'assets').mkdir();(d/'install').mkdir()
     (d/'install/ready').write_text('PS4ANDROID13-SPARSE-V015\nedition=32\n')
     (d/'install/system.sfs').write_text('package-bytes')
-    for n in ['data-gib.txt','bzImage','bzImage-baikal','initramfs.cpio.xz','bootargs.txt','vram.txt','linux.elf','system.sfs','libgallium-baseline.so','ndk-translation.tar.gz','app-youtube-base.apk','app-spotify-base.apk','app-spotify-x86_64.apk']:
+    for n in ['data-gib.txt','bzImage','bzImage-baikal','initramfs.cpio.xz','bootargs.txt','vram.txt','linux.elf','system.sfs','libgallium-baseline.so','ndk-translation.tar.gz','mt7668-wifi.tar.gz','app-youtube-base.apk','app-spotify-base.apk','app-spotify-x86_64.apk']:
         (d/'assets'/n).write_text('32\n' if n=='data-gib.txt' else 'package-bytes')
     (d/'test.c').write_text(r'''
 #define main installer_entry
@@ -30,6 +30,7 @@ int ps4_as_root(void(*fn)(void*),void*a){
 int installer_ui_init(void){closed=0;return 0;}
 int installer_ui_close(void){closed=1;return 0;}
 void installer_ui_status(const char*s){(void)s;}
+void installer_ui_failed(const char*s){assert(s && *s);installer_ui_status(s);}
 void installer_ui_progress(uint64_t a,uint64_t b){(void)a;(void)b;}
 int atv_launch_with_progress(void){
  assert(!root_active&&!closed&&restored==1&&boot_requested);

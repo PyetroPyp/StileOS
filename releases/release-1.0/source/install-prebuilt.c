@@ -94,7 +94,8 @@ static const char *asset_id(const char *path){
 }
 static void verified_marker(const char *path,const struct stat *st,char *marker,size_t marker_size,char *line,size_t line_size){
  snprintf(marker,marker_size,"%s.verified",path);
- snprintf(line,line_size,"%s %lld %lld\n",asset_id(path),(long long)st->st_size,(long long)st->st_mtime);
+ /* Same-size replacements can happen within one second. Old markers safely miss. */
+ snprintf(line,line_size,"%s %lld %lld %ld\n",asset_id(path),(long long)st->st_size,(long long)st->st_mtime,(long)st->st_mtim.tv_nsec);
 }
 static int verified_before(const char *path){
  struct stat st;char marker[224],line[128],seen[128]={0};

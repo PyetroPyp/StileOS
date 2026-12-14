@@ -7,11 +7,12 @@ int ps4_as_root(void(*f)(void*),void*a){f(a);return 0;}
 int installer_ui_init(void){return 0;}
 static char last_status[320];
 void installer_ui_status(const char*s){snprintf(last_status,sizeof(last_status),"%s",s);}
+void installer_ui_failed(const char*s){assert(s && *s);installer_ui_status(s);}
 void installer_ui_progress(uint64_t a,uint64_t b){assert(a<=b);}
 int installer_ui_close(void){return 0;}
 int atv_launch_with_progress(void){return -1;}
 static void put(const char*p,const char*s){int fd=open(p,O_CREAT|O_TRUNC|O_WRONLY,0600);assert(fd>=0);assert(write(fd,s,strlen(s))==(ssize_t)strlen(s));close(fd);}
-static void expect(const char*p,const char*s){char b[256]={0};int fd=open(p,O_RDONLY);assert(fd>=0);assert(read(fd,b,sizeof(b)-1)>=0);close(fd);assert(!strcmp(b,s));}
+static void expect(const char*p,const char*s){char b[256]={0};int fd=open(p,O_RDONLY);assert(fd>=0);assert(read(fd,b,sizeof(b)-1)>=0);close(fd);if(strcmp(b,s))fprintf(stderr,"%s: %s != %s\n",p,b,s);assert(!strcmp(b,s));}
 int main(void){
  assert(!mkdir(ROOT,0700));assert(compatible_installation());
  put(ROOT "/data-gib.txt","64\n");assert(!compatible_installation());expect(ROOT "/data-gib.txt","64\n");
@@ -38,11 +39,12 @@ int main(void){
  }
  completed_bytes=0;assert(!install_bundled_apps());
  put(ROOT "/app-youtube-base.apk","foreign-app!!");completed_bytes=0;assert(install_bundled_apps()!=0);expect(ROOT "/app-youtube-base.apk","foreign-app!!");
+ assert(!mkdir(ROOT "/logs",0700));
  last_status[0]=0;show_previous_failure();assert(!last_status[0]);
- put(ROOT "/boot-progress.log","[Android setup 3.1s] Waiting for internal PS4 disk\n[Android setup 9.0s] Android init launched; diagnostics continue in android-stages.log\n");
+ put(ROOT "/logs/progress.log","[Android setup 3.1s] Waiting for internal PS4 disk\n[Android setup 9.0s] Android init launched; diagnostics continue in android-stages.log\n");
  show_previous_failure();assert(!last_status[0]);
- put(ROOT "/boot-progress.log","[Android setup 3.1s] Waiting for internal PS4 disk\n[Android setup 63.2s] Internal disk did not appear within 60 seconds\n[Android setup 63.3s] SETUP FAILED (status 1); data preserved\n");
+ put(ROOT "/logs/progress.log","[Android setup 3.1s] Waiting for internal PS4 disk\n[Android setup 63.2s] Internal disk did not appear within 60 seconds\n[Android setup 63.3s] SETUP FAILED (status 1); data preserved\n");
  show_previous_failure();assert(!strcmp(last_status,"Last start stopped at: Internal disk did not appear within 60 seconds"));
- put(ROOT "/boot-progress.log","[Android setup 0.5s] SETUP FAILED (status 1); data preserved\n");last_status[0]=0;show_previous_failure();assert(!last_status[0]);
+ put(ROOT "/logs/progress.log","[Android setup 0.5s] SETUP FAILED (status 1); data preserved\n");last_status[0]=0;show_previous_failure();assert(!last_status[0]);
  for(int i=0;i<ASSET_COUNT;i++)close(files[i]);puts("PASS: previous failed start is named, successful or empty logs stay quiet, edition guard, v014 state recognition, fresh/repeat boot setup, interrupted boot commit, backup preservation, repeat update, older boot files replaced, system-copy resume, mismatch preservation");return 0;
 }

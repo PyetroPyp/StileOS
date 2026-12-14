@@ -24,6 +24,7 @@ int ps4_as_root(void(*fn)(void*),void*a){
 int sceKernelDebugOutText(int x,const char*s){(void)x;(void)s;return 0;}
 unsigned long long sceKernelGetProcessTime(void){return now+=100000;}
 void installer_ui_boot_status(const char*m,const char*d){assert(m&&d);draws++;if(strstr(m,"ntested")||strstr(d,"ntested"))untested_draws++;snprintf(last_message,sizeof(last_message),"%s",m);snprintf(last_detail,sizeof(last_detail),"%s",d);}
+void installer_ui_boot_error(const char*m,const char*d){installer_ui_boot_status(m,d);}
 int installer_ui_init(void){return 0;}
 static struct atv_launch_control disk_control(void){
  struct atv_launch_control c;int f=open(ATV_CONTROL_PATH,O_RDONLY);assert(f>=0);
