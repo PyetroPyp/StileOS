@@ -1,3 +1,7 @@
+# StileOS TV — PS4 Edition
+
+[Launcher, boot animation and integration guide](docs/STILEOS.md) · @pyetrokkjk · Based on [Android TV for PS4](https://github.com/odiecay/android-tv-ps4) by odiecay. The original port documentation follows.
+
 # Android TV 16 for PS4
 
 Run Android TV on your PlayStation 4. Launch it from the PS4 home screen, then use your DualShock 4 to watch live TV, stream video or play media from your home network.
